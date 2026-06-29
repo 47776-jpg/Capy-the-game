@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Capybara Adventure: Culinary Chronicles</title>
+    <!-- Importing Fredoka and Quicksand fonts for a clean game style -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Quicksand', sans-serif;
+            user-select: none;
+            background-color: #0f172a;
+        }
+
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Enable interaction on UI components */
+        #ui-container button, #ui-container .interactive {
+            pointer-events: auto;
+        }
+
+        /* Power-ups Left Column */
+        #powerups {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .powerup-btn {
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #334155;
+            border-radius: 12px;
+            color: #f8fafc;
+            padding: 12px 18px;
+            font-size: 15px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        .powerup-btn:hover:not(.locked) {
+            background: #1e293b;
+            border-color: #64748b;
+            transform: translateY(-2px);
+        }
+
+        .powerup-btn.active {
+            background: #10b981;
+            border-color: #34d399;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.6);
+        }
+
+        .powerup-btn.locked {
+            background: rgba(15, 23, 42, 0.5);
+            border-color: #1e293b;
+            color: #64748b;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* Status & Health UI Top Right */
+        #status-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #334155;
+            border-radius: 16px;
+            padding: 14px 20px;
+            width: 220px;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+        }
+
+        #world-title {
+            font-family: 'Fredoka One', cursive;
+            font-size: 20px;
+            letter-spacing: 0.5px;
+            text-align: center;
+            margin-bottom: 8px;
+            color: #f59e0b;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #health-bar-container {
+            width: 100%;
+            height: 12px;
+            background: #1e293b;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #475569;
+        }
+
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background: #ef4444;
+            transition: width 0.1s ease;
+        }
+
+        #health-text {
+            font-size: 12px;
+            font-weight: 700;
+            text-align: right;
+            margin-top: 4px;
+            color: #cbd5e1;
+        }
+
+        /* Global Alert Banner */
+        #alert-box {
+            position: absolute;
+            top: 15%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            padding: 12px 24px;
+            color: white;
+            font-weight: 700;
+            font-size: 15px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            text-align: center;
+            max-width: 80%;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5);
+        }
+
+        /* Bottom Right Action Buttons */
+        #action-buttons {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 16px;
+        }
+
+        .action-btn {
+            width: 75px;
+            height: 75px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 3px solid #3b82f6;
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+            transition: transform 0.1s ease, background 0.2s ease;
+        }
+
+        .action-btn:active {
+            transform: scale(0.92);
+        }
+
+        #btn-attack {
+            background: #dc2626;
+            border-color: #ef4444;
+        }
+        #btn-attack:active {
+            background: #b91c1c;
+        }
+
+        /* Bottom Left Virtual Movement Pad */
+        #movement-pad {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pad-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        .pad-btn {
+            width: 55px;
+            height: 55px;
+            border-radius: 12px;
+            background: rgba(30, 41, 59, 0.85);
+            border: 2px solid #475569;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.1s ease;
+        }
+
+        .pad-btn:active, .pad-btn.pressed {
+            background: #3b82f6;
+            border-color: #60a5fa;
+            transform: scale(0.92);
+        }
+
+        /* Floating Billboard Labels in 3D Space */
+        .world-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #f59e0b;
+            border-radius: 8px;
+            padding: 6px 12px;
+            color: white;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
+            white-space: nowrap;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+
+        .world-label.locked {
+            border-color: #ef4444;
+        }
+
+        /* Narrative Intro Screen */
+        #intro-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.4s ease;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            border: 3px solid #f59e0b;
+            border-radius: 24px;
+            padding: 30px;
+            max-width: 480px;
+            color: white;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        .modal-content h2 {
+            font-family: 'Fredoka One', cursive;
+            color: #f59e0b;
+            margin-top: 0;
+        }
+
+        .modal-content h3 {
+            margin-top: 20px;
+            color: #38bdf8;
+        }
+
+        .modal-content ul {
+            text-align: left;
+            margin: 15px auto;
+            max-width: 340px;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        #start-btn {
+            margin-top: 20px;
+            background: #10b981;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 32px;
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 16px rgba(16, 185, 129, 0.3);
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        #start-btn:hover {
+            background: #059669;
+            transform: translateY(-2px);
+        }
+
+        #dmg-flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: red;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 5;
+            transition: opacity 0.1s ease;
+        }
+    </style>
+</head>
+<body>
+    <div id="dmg-flash"></div>
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-container">
+        <!-- Power-ups Left Corner -->
+        <div id="powerups" class="interactive">
+            <button id="btn-shawarma" class="powerup-btn" onclick="togglePowerup('shawarma')">
+                <span>🌯</span> Shawarma Power
+            </button>
+            <button id="btn-bateekh" class="powerup-btn" onclick="togglePowerup('bateekh')">
+                <span>🍉</span> Bateekh Power
+            </button>
+            <button id="btn-falafel" class="powerup-btn locked" onclick="triggerLockedFalafel()">
+                <span>🧆</span> Falafel Power 🔒
+            </button>
+        </div>
+
+        <!-- Status & Stats Top Right -->
+        <div id="status-panel">
+            <div id="world-title">LOBBY</div>
+            <div id="health-bar-container">
+                <div id="health-bar"></div>
+            </div>
+            <div id="health-text">HP: 100/100</div>
+        </div>
+
+        <!-- Notification Banner -->
+        <div id="alert-box"></div>
+
+        <!-- Action Controls Bottom Right -->
+        <div id="action-buttons" class="interactive">
+            <button id="btn-attack" class="action-btn" onclick="triggerAttack()">
+                <span>⚔️</span>Attack (F)
+            </button>
+            <button id="btn-jump" class="action-btn" onclick="triggerJump()">
+                <span>🚀</span>Jump (Space)
+            </button>
+        </div>
+
+        <!-- Virtual Joystick / Pad Bottom Left -->
+        <div id="movement-pad" class="interactive">
+            <button class="pad-btn" id="pad-up">▲</button>
+            <div class="pad-row">
+                <button class="pad-btn" id="pad-left">◀</button>
+                <button class="pad-btn" id="pad-down">▼</button>
+                <button class="pad-btn" id="pad-right">▶</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Intro Card -->
+    <div id="intro-modal">
+        <div class="modal-content">
+            <h2>🐹 CAPYBARA ADVENTURE 🐹</h2>
+            <p>An evil <strong>Monkey King</strong> has locked away your fellow capybaras and is plotting to lead the species to extinction!</p>
+            <p>Roam the worlds, absorb the ancient powers of <strong>Shawarma</strong> and <strong>Bateekh (Watermelon)</strong>, and stop his minion army!</p>
+            <p style="color: #34d399; font-size: 13px;"><strong>💡 Tip: Touch or tap a portal to enter that world.</strong></p>
+            <hr style="border: 1px solid #334155; margin: 15px 0;">
+            <h3>🎮 CONTROLS:</h3>
+            <ul>
+                <li><strong>Walk:</strong> WASD / Arrow Keys (or screen D-pad)</li>
+                <li><strong>Look Around:</strong> Drag across the screen</li>
+                <li><strong>Jump / Double Jump:</strong> Spacebar (or Jump Button)</li>
+                <li><strong>Attack:</strong> 'F' or 'E' key (or Attack Button)</li>
+            </ul>
+            <button id="start-btn" onclick="closeIntro()">START ADVENTURE</button>
+        </div>
+    </div>
+
+    <!-- Load Three.js library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // --- GAME STATE VARIABLES ---
+        let scene, camera, renderer;
+        let ambientLight, dirLight;
+        let groundMesh;
+        let gameStarted = false;
+        let currentWorld = 'lobby';
+        let lastTime = 0;
+
+        // Player configuration
+        let player = {
+            position: new THREE.Vector3(0, 0.5, 4),
+            velocity: new THREE.Vector3(0, 0, 0),
+            speed: 5.5,
+            jumpForce: 9.5,
+            isGrounded: true,
+            jumpsLeft: 1,
+            activePowerup: null, // 'shawarma' or 'bateekh'
+            health: 100,
+            maxHealth: 100,
+            attackCooldown: 0,
+            watermelonCharge: 0,
+            mesh: null
+        };
+
+        // Raycasting for screen-touching portals
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        // Mesh Groups for transformations
+        let capybaraGroup, shawarmaGroup, watermelonGroup;
+
+        // Interactive Object Containers
+        const enemies = [];
+        const portals = [];
+        const obstacles = [];
+        const particles = [];
+        const labels = [];
+        let shrineFloatingItems = null;
+
+        // Camera Drag Variables
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let cameraAngleX = 0;
+        let cameraAngleY = 0.25; 
+        const cameraDistance = 8.5;
+
+        // Inputs Tracking
+        const keys = {};
+        const virtualKeys = { up: false, down: false, left: false, right: false };
+
+        // --- INITIATION ---
+        function init() {
+            // Setup Three.js Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xb0e0e6);
+            scene.fog = new THREE.FogExp2(0xb0e0e6, 0.015);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+
+            // Lights
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(15, 25, 10);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            // Ground plane
+            const groundGeo = new THREE.PlaneGeometry(120, 120);
+            const groundMat = new THREE.MeshLambertMaterial({ color: 0x76B947 });
+            groundMesh = new THREE.Mesh(groundGeo, groundMat);
+            groundMesh.rotation.x = -Math.PI / 2;
+            groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
+
+            // Models Initialization
+            createPlayerModels();
+
+            // Load Lobby initially
+            changeWorld('lobby');
+
+            // Set up Touch/D-Pad controls
+            wireVirtualButtons();
+            setupCameraDragListeners();
+            setupScreenTouchPortalListener();
+
+            // Update UI
+            updateUI();
+
+            // Run Loop
+            lastTime = performance.now();
+            animate();
+        }
+
+        // --- MODEL CREATIONS ---
+        function createPlayerModels() {
+            player.mesh = new THREE.Group();
+
+            // 1. Capybara Model
+            capybaraGroup = new THREE.Group();
+            const brownMat = new THREE.MeshLambertMaterial({ color: 0x8B5A2B });
+            const darkBrownMat = new THREE.MeshLambertMaterial({ color: 0x4A2E1B });
+
+            // Torso
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.85, 1.8), brownMat);
+            body.position.y = 0.45;
+            body.castShadow = true;
+            capybaraGroup.add(body);
+
+            // Head
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.8), brownMat);
+            head.position.set(0, 0.85, 0.8);
+            head.castShadow = true;
+            capybaraGroup.add(head);
+
+            // Snout
+            const snout = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.35), darkBrownMat);
+            snout.position.set(0, 0.7, 1.2);
+            capybaraGroup.add(snout);
+
+            // Tiny Ears
+            const earL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.1), darkBrownMat);
+            earL.position.set(-0.32, 1.2, 0.55);
+            const earR = earL.clone();
+            earR.position.x = 0.32;
+            capybaraGroup.add(earL, earR);
+
+            // Beady Eyes
+            const eyeGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+            const blackMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            const eyeL = new THREE.Mesh(eyeGeo, blackMat);
+            eyeL.position.set(-0.36, 0.95, 0.85);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = 0.36;
+            capybaraGroup.add(eyeL, eyeR);
+
+            // Legs
+            const legGeo = new THREE.BoxGeometry(0.2, 0.4, 0.2);
+            for (let x of [-0.4, 0.4]) {
+                for (let z of [-0.6, 0.6]) {
+                    const leg = new THREE.Mesh(legGeo, brownMat);
+                    leg.position.set(x, 0.1, z);
+                    leg.castShadow = true;
+                    capybaraGroup.add(leg);
+                }
+            }
+            player.mesh.add(capybaraGroup);
+
+            // 2. Shawarma Model (Warped cylinder with filling hints)
+            shawarmaGroup = new THREE.Group();
+            const wrapMat = new THREE.MeshLambertMaterial({ color: 0xF5DEB3 });
+            const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.6, 10), wrapMat);
+            wrap.rotation.x = Math.PI / 2;
+            wrap.position.y = 0.45;
+            wrap.castShadow = true;
+            shawarmaGroup.add(wrap);
+
+            // Peeking toppings
+            const pepperMat = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+            const tomatoMat = new THREE.MeshLambertMaterial({ color: 0xEF4444 });
+            const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), pepperMat);
+            p1.position.set(0.15, 0.45, 0.82);
+            const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), tomatoMat);
+            p2.position.set(-0.15, 0.45, -0.82);
+            shawarmaGroup.add(p1, p2);
+            
+            shawarmaGroup.visible = false;
+            player.mesh.add(shawarmaGroup);
+
+            // 3. Watermelon (Bateekh) Model (Half slice design)
+            watermelonGroup = new THREE.Group();
+            const rindMat = new THREE.MeshLambertMaterial({ color: 0x2E7D32 });
+            const fleshMat = new THREE.MeshLambertMaterial({ color: 0xEF4444 });
+
+            // Semi-cylinder rind
+            const rind = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.4, 16, 1, false, 0, Math.PI), rindMat);
+            rind.rotation.x = Math.PI / 2;
+            rind.position.y = 0.45;
+            rind.castShadow = true;
+            watermelonGroup.add(rind);
+
+            // Top flat red surface
+            const flesh = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.05, 0.4), fleshMat);
+            flesh.position.set(0, 0.45, 0);
+            watermelonGroup.add(flesh);
+
+            // Seed details
+            const seed = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.05), blackMat);
+            seed.position.set(-0.3, 0.48, 0.1);
+            const seed2 = seed.clone();
+            seed2.position.set(0.3, 0.48, -0.1);
+            watermelonGroup.add(seed, seed2);
+
+            watermelonGroup.visible = false;
+            player.mesh.add(watermelonGroup);
+
+            scene.add(player.mesh);
+            player.mesh.position.copy(player.position);
+        }
+
+        // --- POWER-UPS MANAGEMENT ---
+        function togglePowerup(type) {
+            const btnShawarma = document.getElementById('btn-shawarma');
+            const btnBateekh = document.getElementById('btn-bateekh');
+
+            if (player.activePowerup === type) {
+                // Return to normal
+                player.activePowerup = null;
+                capybaraGroup.visible = true;
+                shawarmaGroup.visible = false;
+                watermelonGroup.visible = false;
+                btnShawarma.classList.remove('active');
+                btnBateekh.classList.remove('active');
+                showAlert("❌ Returned to standard Capybara form!");
+            } else {
+                // Enable selected form
+                player.activePowerup = type;
+                if (type === 'shawarma') {
+                    capybaraGroup.visible = false;
+                    shawarmaGroup.visible = true;
+                    watermelonGroup.visible = false;
+                    btnShawarma.classList.add('active');
+                    btnBateekh.classList.remove('active');
+                    showAlert("🌯 Shawarma Mode! Stand perfectly still to hide in plain sight!");
+                } else if (type === 'bateekh') {
+                    capybaraGroup.visible = false;
+                    shawarmaGroup.visible = false;
+                    watermelonGroup.visible = true;
+                    btnBateekh.classList.add('active');
+                    btnShawarma.classList.remove('active');
+                    showAlert("🍉 Bateekh Mode! Run to build inertia, then jump to launch sky-high!");
+                }
+            }
+        }
+
+        function triggerLockedFalafel() {
+            showAlert("🧆 Falafel Power is locked! Defeat the evil Monkey King to break the seal.");
+        }
+
+        // --- WORLD TRANSITIONS & GENERATORS ---
+        function changeWorld(target) {
+            if (target === 'lobby') {
+                currentWorld = 'lobby';
+                setupLobby();
+                showAlert("🌴 Safe Lobby. Take a breather or select your next portal!");
+            } else if (target === 'grassland') {
+                currentWorld = 'grassland';
+                setupGrassland();
+                showAlert("🌿 Grassland (W1)! Beware of the wild monkey minions!");
+            } else if (target === 'desert') {
+                currentWorld = 'desert';
+                setupDesert();
+                showAlert("🏜️ Sahara Desert (W2)! Visit the ancient shrines.");
+            }
+            // Reset player conditions
+            player.position.set(0, 0.5, 4);
+            player.velocity.set(0, 0, 0);
+            updateUI();
+        }
+
+        function clearCurrentWorld() {
+            // Keep player mesh, lights, and floor; scrap environmental nodes
+            for (let i = scene.children.length - 1; i >= 0; i--) {
+                const obj = scene.children[i];
+                if (obj === player.mesh || obj === ambientLight || obj === dirLight || obj === groundMesh) {
+                    continue;
+                }
+                scene.remove(obj);
+            }
+
+            // Flush references
+            enemies.length = 0;
+            portals.length = 0;
+            obstacles.length = 0;
+            shrineFloatingItems = null;
+
+            // Purge floating labels
+            const existingLabels = document.querySelectorAll('.world-label');
+            existingLabels.forEach(lbl => lbl.remove());
+            labels.length = 0;
+        }
+
+        function setupLobby() {
+            clearCurrentWorld();
+            groundMesh.material.color.setHex(0x76B947); // Green Grass
+            scene.background.setHex(0xb0e0e6);
+            scene.fog.color.setHex(0xb0e0e6);
+
+            // Dirt roads leading to portals
+            const pathMat = new THREE.MeshLambertMaterial({ color: 0xD2B48C });
+            const pathV = new THREE.Mesh(new THREE.BoxGeometry(2, 0.01, 24), pathMat);
+            pathV.position.set(0, 0.005, 0);
+            const pathH = new THREE.Mesh(new THREE.BoxGeometry(24, 0.01, 2), pathMat);
+            pathH.position.set(0, 0.005, 0);
+            scene.add(pathV, pathH);
+
+            // Open Portals
+            spawnPortal(0, -12, 'grassland', false, 0x10b981);
+            addLabel("🌿 Grassland Portal (W1)", new THREE.Vector3(0, 3.8, -12), false);
+
+            spawnPortal(12, 0, 'desert', false, 0xf59e0b);
+            addLabel("🏜️ Sahara Desert Portal (W2)", new THREE.Vector3(12, 3.8, 0), false);
+
+            // Locked Portals
+            spawnPortal(-12, 0, 'frozen', true, 0x3b82f6);
+            addLabel("❄️ Frozen Tundra (W3)", new THREE.Vector3(-12, 3.8, 0), true);
+
+            spawnPortal(0, 12, 'volcanic', true, 0xef4444);
+            addLabel("🌋 Volcanic Peak (W4)", new THREE.Vector3(0, 3.8, 12), true);
+
+            // Lobby foliage decoration
+            for (let i = 0; i < 15; i++) {
+                let rx = (Math.random() - 0.5) * 40;
+                let rz = (Math.random() - 0.5) * 40;
+                if (Math.abs(rx) > 3 && Math.abs(rz) > 3) {
+                    spawnTree(rx, rz);
+                }
+            }
+
+            // Evil Monkey Billboard
+            spawnVillainPoster();
+        }
+
+        function setupGrassland() {
+            clearCurrentWorld();
+            groundMesh.material.color.setHex(0x3B7A24); // Rich darker grass
+            scene.background.setHex(0x99cc99);
+            scene.fog.color.setHex(0x99cc99);
+
+            // Return Portal
+            spawnPortal(0, -20, 'lobby', false, 0xf8fafc);
+            addLabel("🏠 Escape to Lobby", new THREE.Vector3(0, 3.8, -20), false);
+
+            // Spawns
+            for (let i = 0; i < 25; i++) {
+                let rx = (Math.random() - 0.5) * 60;
+                let rz = (Math.random() - 0.5) * 60;
+                if (Math.abs(rx) > 3 || Math.abs(rz + 20) > 3) {
+                    spawnTree(rx, rz);
+                }
+            }
+
+            // Spawn patrolling monkey enemies
+            for (let i = 0; i < 6; i++) {
+                let rx = (Math.random() - 0.5) * 40;
+                let rz = (Math.random() - 0.5) * 40;
+                if (Math.abs(rx) > 5 || Math.abs(rz) > 5) {
+                    spawnMonkey(rx, rz);
+                }
+            }
+        }
+
+        function setupDesert() {
+            clearCurrentWorld();
+            groundMesh.material.color.setHex(0xE5C158); // Sand gold
+            scene.background.setHex(0xe5c158);
+            scene.fog.color.setHex(0xe5c158);
+
+            // Return Portal
+            spawnPortal(0, -20, 'lobby', false, 0xf8fafc);
+            addLabel("🏠 Escape to Lobby", new THREE.Vector3(0, 3.8, -20), false);
+
+            // Place cacti
+            for (let i = 0; i < 20; i++) {
+                let rx = (Math.random() - 0.5) * 60;
+                let rz = (Math.random() - 0.5) * 60;
+                if (Math.abs(rx) > 3 || Math.abs(rz + 20) > 3) {
+                    spawnCactus(rx, rz);
+                }
+            }
+
+            // Ancient Shrine celebrating powerups
+            spawnPowerupShrine();
+        }
+
+        // --- SPAWN UTILITIES ---
+        function spawnPortal(x, z, destination, isLocked, glowColor) {
+            const portalGroup = new THREE.Group();
+
+            // Dark stone frame
+            const frameGeo = new THREE.CylinderGeometry(1.6, 1.6, 0.2, 16);
+            const stoneMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+            const base = new THREE.Mesh(frameGeo, stoneMat);
+            portalGroup.add(base);
+
+            const col1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.0, 8), stoneMat);
+            col1.position.set(-1.2, 1.5, 0);
+            const col2 = col1.clone();
+            col2.position.x = 1.2;
+            portalGroup.add(col1, col2);
+
+            const topArch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 0.4), stoneMat);
+            topArch.position.set(0, 3.0, 0);
+            portalGroup.add(topArch);
+
+            // Swirling energy panel
+            const energyGeo = new THREE.PlaneGeometry(1.9, 2.7);
+            const energyMat = new THREE.MeshBasicMaterial({
+                color: glowColor,
+                transparent: true,
+                opacity: 0.55,
+                side: THREE.DoubleSide
+            });
+            const energy = new THREE.Mesh(energyGeo, energyMat);
+            energy.position.set(0, 1.4, 0);
+            portalGroup.add(energy);
+
+            portalGroup.position.set(x, 0, z);
+            scene.add(portalGroup);
+
+            portals.push({
+                destination: destination,
+                isLocked: isLocked,
+                energyMesh: energy,
+                position: new THREE.Vector3(x, 0, z)
+            });
+            
+            // Register collision block
+            obstacles.push({ position: new THREE.Vector3(x, 0, z), radius: 1.3 });
+        }
+
+        function spawnTree(x, z) {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.4, 8), new THREE.MeshLambertMaterial({ color: 0x5C4033 }));
+            trunk.position.y = 0.7;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 8), new THREE.MeshLambertMaterial({ color: 0x1B4314 }));
+            leaves.position.y = 2.2;
+            leaves.castShadow = true;
+            tree.add(leaves);
+
+            tree.position.set(x, 0, z);
+            scene.add(tree);
+
+            obstacles.push({ position: new THREE.Vector3(x, 0, z), radius: 0.65 });
+        }
+
+        // Tap/click raycaster mapping
+        function setupScreenTouchPortalListener() {
+            window.addEventListener('pointerdown', (e) => {
+                if (!gameStarted) return;
+                // Avoid capturing HUD click regions
+                if (e.target.tagName !== 'CANVAS') return;
+
+                // Track click location mapping in NDC
+                pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(pointer, camera);
+
+                portals.forEach(portal => {
+                    const intersections = raycaster.intersectObject(portal.energyMesh);
+                    if (intersections.length > 0) {
+                        if (portal.isLocked) {
+                            showAlert(`🔒 World locked! The evil monkey king has blocked passage.`);
+                        } else {
+                            changeWorld(portal.destination);
+                        }
+                    }
+                });
+            });
+        }
+
+        function spawnCactus(x, z) {
+            const cactus = new THREE.Group();
+            const greenMat = new THREE.MeshLambertMaterial({ color: 0x38761D });
+
+            // Core trunk
+            const core = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.2, 8), greenMat);
+            core.position.y = 1.1;
+            core.castShadow = true;
+            cactus.add(core);
+
+            // Left arm branch
+            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 8), greenMat);
+            armL.rotation.z = Math.PI/2;
+            armL.position.set(-0.35, 1.2, 0);
+            const armLUp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.6, 8), greenMat);
+            armLUp.position.set(-0.65, 1.4, 0);
+            cactus.add(armL, armLUp);
+
+            cactus.position.set(x, 0, z);
+            scene.add(cactus);
+
+            obstacles.push({ position: new THREE.Vector3(x, 0, z), radius: 0.5 });
+        }
+
+        function spawnVillainPoster() {
+            const billGroup = new THREE.Group();
+            
+            // Platform
+            const step = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.4, 3.5), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+            step.position.y = 0.2;
+            billGroup.add(step);
+
+            // Pillar
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3, 8), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+            post.position.set(0, 1.7, 0);
+            billGroup.add(post);
+
+            // Wanted Poster Board
+            const board = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 0.15), new THREE.MeshLambertMaterial({ color: 0x7f1d1d }));
+            board.position.set(0, 3.2, 0);
+            billGroup.add(board);
+
+            // Graphic indicators for face
+            const skull = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 0.1), new THREE.MeshLambertMaterial({ color: 0x111827 }));
+            skull.position.set(0, 3.2, 0.1);
+            billGroup.add(skull);
+
+            const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            leftEye.position.set(-0.3, 3.3, 0.16);
+            const rightEye = leftEye.clone();
+            rightEye.position.x = 0.3;
+            billGroup.add(leftEye, rightEye);
+
+            billGroup.position.set(0, 0, -4.5);
+            scene.add(billGroup);
+
+            obstacles.push({ position: new THREE.Vector3(0, 0, -4.5), radius: 1.8 });
+            addLabel("🐒 WANTED: EVIL MONKEY KING <br>'Extinction plot fully active!'", new THREE.Vector3(0, 4.4, -4.5), true);
+        }
+
+        function spawnPowerupShrine() {
+            const shrineGroup = new THREE.Group();
+            const slabMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.3, 4.5), slabMat);
+            base.position.y = 0.15;
+            shrineGroup.add(base);
+
+            // Melon mockup
+            const wml = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.25, 12, 1, false, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
+            wml.rotation.x = Math.PI / 2;
+            wml.position.set(-1.2, 1.8, 0);
+            shrineGroup.add(wml);
+
+            // Shawarma mockup
+            const shw = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.9, 8), new THREE.MeshLambertMaterial({ color: 0xF5DEB3 }));
+            shw.rotation.z = Math.PI / 4;
+            shw.position.set(1.2, 1.8, 0);
+            shrineGroup.add(shw);
+
+            shrineGroup.position.set(0, 0, 10);
+            scene.add(shrineGroup);
+
+            obstacles.push({ position: new THREE.Vector3(0, 0, 10), radius: 2.2 });
+            addLabel("✨ Shrine of the Sacred Crops <br>Tap buttons on the left!", new THREE.Vector3(0, 3.2, 10), false);
+
+            shrineFloatingItems = { melon: wml, shawarma: shw };
+        }
+
+        function spawnMonkey(x, z) {
+            const monkeyGroup = new THREE.Group();
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0x5C4033 });
+            const faceMat = new THREE.MeshLambertMaterial({ color: 0xEDB88B });
+
+            // Torso
+            const chest = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.75), skinMat);
+            chest.position.y = 0.425;
+            chest.castShadow = true;
+            monkeyGroup.add(chest);
+
+            // Head
+            const noggin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), skinMat);
+            noggin.position.set(0, 1.05, 0.05);
+            noggin.castShadow = true;
+            monkeyGroup.add(noggin);
+
+            const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.1), faceMat);
+            muzzle.position.set(0, 1.0, 0.3);
+            monkeyGroup.add(muzzle);
+
+            // Tail
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.8), skinMat);
+            tail.position.set(0, 0.3, -0.5);
+            tail.rotation.x = -0.4;
+            monkeyGroup.add(tail);
+
+            monkeyGroup.position.set(x, 0, z);
+            scene.add(monkeyGroup);
+
+            enemies.push({
+                mesh: monkeyGroup,
+                health: 3,
+                maxHealth: 3,
+                state: 'patrol',
+                patrolOrigin: new THREE.Vector3(x, 0, z),
+                patrolTarget: new THREE.Vector3(x, 0, z),
+                patrolTimer: 0,
+                attackTimer: 0
+            });
+        }
+
+        // --- PARTICLE SYSTEM ---
+        function spawnParticle(position, color, scale = 0.2) {
+            const geo = new THREE.BoxGeometry(scale, scale, scale);
+            const mat = new THREE.MeshBasicMaterial({ color: color });
+            const pMesh = new THREE.Mesh(geo, mat);
+            pMesh.position.copy(position);
+            scene.add(pMesh);
+
+            particles.push({
+                mesh: pMesh,
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * 4,
+                    Math.random() * 3 + 1,
+                    (Math.random() - 0.5) * 4
+                ),
+                life: 0.6 + Math.random() * 0.4
+            });
+        }
+
+        function updateParticles(deltaTime) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.mesh.position.addScaledVector(p.velocity, deltaTime);
+                p.velocity.y -= 12 * deltaTime; // gravity pull
+                p.life -= deltaTime;
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- LABELS TRACKER ---
+        function addLabel(text, worldPosition, isLocked) {
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'world-label' + (isLocked ? ' locked' : '');
+            labelDiv.innerHTML = text + (isLocked ? ' <br>🔒 LOCKED' : '');
+            document.getElementById('ui-container').appendChild(labelDiv);
+            labels.push({ element: labelDiv, pos: worldPosition });
+        }
+
+        function updateLabels() {
+            labels.forEach(lbl => {
+                const tempV = lbl.pos.clone();
+                tempV.project(camera);
+                
+                // If behind camera view frustum
+                if (tempV.z > 1) {
+                    lbl.element.style.display = 'none';
+                    return;
+                }
+                lbl.element.style.display = 'block';
+                const x = (tempV.x * .5 + .5) * window.innerWidth;
+                const y = (tempV.y * -.5 + .5) * window.innerHeight;
+                lbl.element.style.left = `${x}px`;
+                lbl.element.style.top = `${y}px`;
+            });
+        }
+
+        // --- MOVEMENT & INPUT PHYSICS ---
+        function getMovementVector() {
+            const move = { x: 0, z: 0 };
+            if (keys['w'] || keys['arrowup'] || virtualKeys['up']) move.z -= 1;
+            if (keys['s'] || keys['arrowdown'] || virtualKeys['down']) move.z += 1;
+            if (keys['a'] || keys['arrowleft'] || virtualKeys['left']) move.x -= 1;
+            if (keys['d'] || keys['arrowright'] || virtualKeys['right']) move.x += 1;
+
+            const length = Math.sqrt(move.x * move.x + move.z * move.z);
+            if (length > 0) {
+                move.x /= length;
+                move.z /= length;
+            }
+
+            // Orient movement based on camera heading angle X
+            const rotated = {
+                x: move.x * Math.cos(cameraAngleX) - move.z * Math.sin(cameraAngleX),
+                z: move.x * Math.sin(cameraAngleX) + move.z * Math.cos(cameraAngleX)
+            };
+            return rotated;
+        }
+
+        function updatePlayerPhysics(deltaTime) {
+            // Apply Gravity
+            player.velocity.y -= 25 * deltaTime;
+            player.position.y += player.velocity.y * deltaTime;
+
+            // Ground level restriction
+            if (player.position.y <= 0.5) {
+                player.position.y = 0.5;
+                player.velocity.y = 0;
+                player.isGrounded = true;
+                player.jumpsLeft = (player.activePowerup === 'shawarma') ? 1 : 0;
+            }
+
+            // Resolve directional movement
+            const moveVec = getMovementVector();
+            const isMoving = (moveVec.x !== 0 || moveVec.z !== 0);
+
+            let calculatedSpeed = player.speed;
+            if (player.activePowerup === 'bateekh') {
+                if (isMoving) {
+                    // Accumulate speed charge as watermelon
+                    player.watermelonCharge = Math.min(1.0, player.watermelonCharge + deltaTime * 0.35);
+                } else {
+                    player.watermelonCharge = Math.max(0.0, player.watermelonCharge - deltaTime * 0.7);
+                }
+                calculatedSpeed = player.speed + (player.watermelonCharge * 18);
+            } else {
+                player.watermelonCharge = 0;
+            }
+
+            player.velocity.x = moveVec.x * calculatedSpeed;
+            player.velocity.z = moveVec.z * calculatedSpeed;
+
+            // Apply positions
+            let targetX = player.position.x + player.velocity.x * deltaTime;
+            let targetZ = player.position.z + player.velocity.z * deltaTime;
+
+            // Simple map edge checks
+            const limit = 40;
+            if (Math.abs(targetX) < limit) player.position.x = targetX;
+            if (Math.abs(targetZ) < limit) player.position.z = targetZ;
+
+            player.mesh.position.copy(player.position);
+
+            // Point player visual model to walk direction
+            if (isMoving) {
+                const targetRotation = Math.atan2(moveVec.x, moveVec.z);
+                player.mesh.rotation.y = targetRotation;
+
+                // Rotational watermelon animation
+                if (player.activePowerup === 'bateekh') {
+                    watermelonGroup.rotation.z -= deltaTime * (12 + player.watermelonCharge * 20);
+                }
+
+                // Trails
+                if (player.activePowerup === 'bateekh' && player.watermelonCharge > 0.3) {
+                    if (Math.random() < 0.2) {
+                        const seedColor = Math.random() > 0.4 ? 0xef4444 : 0x000000;
+                        spawnParticle(player.position, seedColor, 0.12);
+                    }
+                } else if (player.activePowerup === 'shawarma') {
+                    if (Math.random() < 0.15) {
+                        spawnParticle(player.position, 0xF5DEB3, 0.1);
+                    }
+                }
+            } else {
+                if (player.activePowerup === 'bateekh') watermelonGroup.rotation.z = 0;
+            }
+
+            // Collision resolving
+            obstacles.forEach(obs => {
+                const dx = player.position.x - obs.position.x;
+                const dz = player.position.z - obs.position.z;
+                const dist = Math.sqrt(dx * dx + dz * dz);
+                const limitDist = obs.radius + 0.5;
+
+                if (dist < limitDist) {
+                    const angle = Math.atan2(dz, dx);
+                    player.position.x = obs.position.x + Math.cos(angle) * limitDist;
+                    player.position.z = obs.position.z + Math.sin(angle) * limitDist;
+                }
+            });
+
+            // Physical Portal triggers (walking into portals)
+            portals.forEach(portal => {
+                const dist = player.position.distanceTo(portal.position);
+                if (dist < 1.7) { // Generous physical detection zone
+                    if (portal.isLocked) {
+                        showAlert(`🔒 World locked! The evil monkey king has blocked passage.`);
+                        // Push player back away from loop warning
+                        const bounceDir = new THREE.Vector3().subVectors(player.position, portal.position).normalize();
+                        player.position.addScaledVector(bounceDir, 1.2);
+                    } else {
+                        changeWorld(portal.destination);
+                    }
+                }
+            });
+
+            // Cooldown ticks
+            if (player.attackCooldown > 0) player.attackCooldown -= deltaTime;
+
+            // In-lobby natural oasis healing
+            if (currentWorld === 'lobby' && player.health < player.maxHealth) {
+                player.health = Math.min(player.maxHealth, player.health + deltaTime * 25);
+                updateUI();
+            }
+        }
+
+        function updateCamera() {
+            const xOffset = Math.sin(cameraAngleX) * Math.cos(cameraAngleY) * cameraDistance;
+            const zOffset = Math.cos(cameraAngleX) * Math.cos(cameraAngleY) * cameraDistance;
+            const yOffset = Math.sin(cameraAngleY) * cameraDistance;
+
+            camera.position.set(
+                player.position.x + xOffset,
+                player.position.y + yOffset + 0.8,
+                player.position.z + zOffset
+            );
+
+            camera.lookAt(player.position.x, player.position.y + 0.5, player.position.z);
+        }
+
+        // --- ENEMY BEHAVIOR AI ---
+        function updateEnemies(deltaTime) {
+            const speed = 2.4;
+            const damage = 12;
+            const isStealthy = (player.activePowerup === 'shawarma') && (player.velocity.x === 0 && player.velocity.z === 0);
+
+            enemies.forEach((enemy) => {
+                const dist = enemy.mesh.position.distanceTo(player.position);
+
+                // Detection range check
+                if (dist < 12 && !isStealthy && player.health > 0) {
+                    enemy.state = 'chase';
+                } else if (enemy.state === 'chase') {
+                    enemy.state = 'patrol';
+                    enemy.patrolTarget.copy(enemy.mesh.position);
+                }
+
+                if (enemy.state === 'chase') {
+                    // Navigate towards player
+                    const trackingVector = new THREE.Vector3().subVectors(player.position, enemy.mesh.position);
+                    trackingVector.y = 0;
+                    trackingVector.normalize();
+
+                    enemy.mesh.position.addScaledVector(trackingVector, speed * deltaTime);
+                    enemy.mesh.lookAt(player.position.x, enemy.mesh.position.y, player.position.z);
+
+                    // Attack trigger distance
+                    if (dist < 1.4) {
+                        enemy.state = 'attack';
+                    }
+                } else if (enemy.state === 'attack') {
+                    if (dist > 1.7) {
+                        enemy.state = 'chase';
+                    } else {
+                        enemy.attackTimer -= deltaTime;
+                        if (enemy.attackTimer <= 0) {
+                            damagePlayer(damage);
+                            enemy.attackTimer = 1.3;
+
+                            // Small vertical jump attack visual animation
+                            let animOffset = 0;
+                            const jumpTimer = setInterval(() => {
+                                animOffset += 0.2;
+                                enemy.mesh.position.y = Math.sin(animOffset) * 0.7;
+                                if (animOffset >= Math.PI) {
+                                    enemy.mesh.position.y = 0;
+                                    clearInterval(jumpTimer);
+                                }
+                            }, 25);
+                        }
+                    }
+                } else {
+                    // Random Patrol route
+                    enemy.patrolTimer -= deltaTime;
+                    if (enemy.patrolTimer <= 0 || enemy.mesh.position.distanceTo(enemy.patrolTarget) < 0.8) {
+                        enemy.patrolTarget.set(
+                            enemy.patrolOrigin.x + (Math.random() - 0.5) * 12,
+                            0,
+                            enemy.patrolOrigin.z + (Math.random() - 0.5) * 12
+                        );
+                        enemy.patrolTimer = 2.5 + Math.random() * 3.5;
+                    }
+
+                    const pathDir = new THREE.Vector3().subVectors(enemy.patrolTarget, enemy.mesh.position);
+                    pathDir.y = 0;
+                    pathDir.normalize();
+
+                    enemy.mesh.position.addScaledVector(pathDir, (speed * 0.45) * deltaTime);
+                    enemy.mesh.lookAt(enemy.patrolTarget.x, enemy.mesh.position.y, enemy.patrolTarget.z);
+                }
+            });
+        }
+
+        // --- PLAYERS ACTIONS ---
+        function triggerAttack() {
+            if (player.attackCooldown > 0) return;
+            player.attackCooldown = 0.45;
+
+            // Attack spin animation
+            const initialAngle = player.mesh.rotation.y;
+            let rotationTracker = 0;
+            const spinAnim = setInterval(() => {
+                rotationTracker += 0.5;
+                player.mesh.rotation.y += 0.5;
+                if (rotationTracker >= Math.PI * 2) {
+                    player.mesh.rotation.y = initialAngle;
+                    clearInterval(spinAnim);
+                }
+            }, 16);
+
+            // Ring shockwave expansion visual
+            const shockwaveGeo = new THREE.RingGeometry(0.3, 2.2, 16);
+            const shockwaveMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+            const shockwave = new THREE.Mesh(shockwaveGeo, shockwaveMat);
+            shockwave.rotation.x = Math.PI / 2;
+            shockwave.position.copy(player.position);
+            scene.add(shockwave);
+
+            let duration = 0.25;
+            const expandAnim = setInterval(() => {
+                duration -= 0.03;
+                shockwave.scale.addScalar(0.18);
+                shockwave.material.opacity = duration / 0.25;
+                if (duration <= 0) {
+                    scene.remove(shockwave);
+                    shockwaveGeo.dispose();
+                    shockwaveMat.dispose();
+                    clearInterval(expandAnim);
+                }
+            }, 20);
+
+            // Check hit range
+            let hits = 0;
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                const distance = player.position.distanceTo(enemy.mesh.position);
+
+                if (distance < 3.0) {
+                    hits++;
+                    enemy.health--;
+
+                    // Knockback vector
+                    const pushDir = new THREE.Vector3().subVectors(enemy.mesh.position, player.position);
+                    pushDir.y = 0;
+                    pushDir.normalize();
+                    enemy.mesh.position.addScaledVector(pushDir, 1.4);
+
+                    // Quick flash red damage feedback
+                    enemy.mesh.children.forEach(piece => {
+                        if (piece.material) piece.material.color.setHex(0xef4444);
+                    });
+                    setTimeout(() => {
+                        enemy.mesh.children.forEach(piece => {
+                            if (piece.material) piece.material.color.setHex(0x5C4033);
+                        });
+                    }, 150);
+
+                    // Sparks
+                    for (let s = 0; s < 7; s++) {
+                        spawnParticle(enemy.mesh.position, 0xef4444, 0.16);
+                    }
+
+                    if (enemy.health <= 0) {
+                        showAlert("💥 Defeated a monkey minion! Keep going!");
+                        
+                        let scaleStep = 1.0;
+                        const enemyRef = enemy.mesh;
+                        const deathAnim = setInterval(() => {
+                            scaleStep -= 0.1;
+                            enemyRef.scale.set(scaleStep, scaleStep, scaleStep);
+                            if (scaleStep <= 0) {
+                                scene.remove(enemyRef);
+                                clearInterval(deathAnim);
+                            }
+                        }, 20);
+
+                        enemies.splice(i, 1);
+                    }
+                }
+            }
+
+            if (hits > 0) {
+                showAlert(`⚔️ Hit ${hits} monkey(s)!`);
+            } else {
+                showAlert("⚔️ You swung your claws, but nothing was in range.");
+            }
+        }
+
+        function triggerJump() {
+            if (player.isGrounded) {
+                // Determine vertical velocity based on watermelon speed accumulation
+                let actualJump = player.jumpForce;
+                if (player.activePowerup === 'bateekh') {
+                    const multi = 1.2 + (player.watermelonCharge * 1.6); // Up to nearly triple jump height
+                    actualJump = player.jumpForce * multi;
+                    showAlert("🍉 WATERMELON BOUNCED HIGH!");
+                }
+                
+                player.velocity.y = actualJump;
+                player.isGrounded = false;
+                player.jumpsLeft = (player.activePowerup === 'shawarma') ? 1 : 0;
+
+                for (let i = 0; i < 5; i++) {
+                    spawnParticle(player.position, 0xffffff, 0.15);
+                }
+            } else if (player.activePowerup === 'shawarma' && player.jumpsLeft > 0) {
+                // Shawarma double jump capability
+                player.velocity.y = player.jumpForce * 0.95;
+                player.jumpsLeft--;
+                showAlert("🌯 Double Jumped!");
+
+                for (let i = 0; i < 6; i++) {
+                    spawnParticle(player.position, 0xF5DEB3, 0.15);
+                }
+            }
+        }
+
+        function damagePlayer(amount) {
+            // Invisible state bypass if stationary in Shawarma form
+            if (player.activePowerup === 'shawarma' && player.velocity.x === 0 && player.velocity.z === 0) {
+                return; 
+            }
+
+            player.health = Math.max(0, player.health - amount);
+            updateUI();
+
+            // Flash Screen UI Red
+            const flash = document.getElementById('dmg-flash');
+            flash.style.opacity = '0.5';
+            setTimeout(() => { flash.style.opacity = '0'; }, 100);
+
+            // Flash Model Red
+            capybaraGroup.children.forEach(child => {
+                if (child.material) child.material.color.setHex(0xef4444);
+            });
+            setTimeout(() => {
+                capybaraGroup.children.forEach(child => {
+                    if (child.material) {
+                        if (child.position.z > 0.9) child.material.color.setHex(0x4A2E1B); // Snout restor
+                        else child.material.color.setHex(0x8B5A2B); // Trunk brown
+                    }
+                });
+            }, 180);
+
+            if (player.health <= 0) {
+                showAlert("💀 You fainted! Escaped safely back to the Lobby...");
+                setTimeout(() => {
+                    player.health = player.maxHealth;
+                    changeWorld('lobby');
+                }, 1400);
+            }
+        }
+
+        // --- UTILITY DISPLAY RESPONSES ---
+        function updateUI() {
+            const hpPct = (player.health / player.maxHealth) * 100;
+            document.getElementById('health-bar').style.width = `${hpPct}%`;
+            document.getElementById('health-text').innerText = `HP: ${Math.round(player.health)}/${player.maxHealth}`;
+
+            const worldDict = {
+                lobby: '🌴 SAFE LOBBY',
+                grassland: '🌿 GRASSLAND (W1)',
+                desert: '🏜️ SAHARA DESERT (W2)'
+            };
+            document.getElementById('world-title').innerText = worldDict[currentWorld] || 'ADVENTURE';
+        }
+
+        function showAlert(msg) {
+            const box = document.getElementById('alert-box');
+            box.innerText = msg;
+            box.style.opacity = '1';
+
+            if (window.alertTimer) clearTimeout(window.alertTimer);
+            window.alertTimer = setTimeout(() => { box.style.opacity = '0'; }, 3200);
+        }
+
+        function closeIntro() {
+            const card = document.getElementById('intro-modal');
+            card.style.opacity = '0';
+            setTimeout(() => {
+                card.style.display = 'none';
+                gameStarted = true;
+                showAlert("🎒 Walk into a portal, or tap/click a portal directly with your cursor!");
+            }, 450);
+        }
+
+        // --- CAMERA INTERACTION CONTROLS ---
+        function setupCameraDragListeners() {
+            // Drag mouse to spin screen around player
+            window.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'CANVAS') {
+                    isDragging = true;
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+
+                cameraAngleX -= deltaX * 0.0055;
+                cameraAngleY = Math.max(0.12, Math.min(Math.PI/2 - 0.15, cameraAngleY + deltaY * 0.0055));
+
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            // Touch event drags support
+            window.addEventListener('touchstart', (e) => {
+                if (e.target.tagName === 'CANVAS' && e.touches.length === 1) {
+                    isDragging = true;
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging || e.touches.length !== 1) return;
+                const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                const deltaY = e.touches[0].clientY - previousMousePosition.y;
+
+                cameraAngleX -= deltaX * 0.008;
+                cameraAngleY = Math.max(0.12, Math.min(Math.PI/2 - 0.15, cameraAngleY + deltaY * 0.008));
+
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }, { passive: true });
+
+            window.addEventListener('touchend', () => { isDragging = false; });
+        }
+
+        // --- INPUT COUPLINGS ---
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            keys[k] = true;
+
+            if (k === ' ' || k === 'spacebar') {
+                e.preventDefault();
+                triggerJump();
+            }
+            if (k === 'f' || k === 'e') {
+                triggerAttack();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        function wireVirtualButtons() {
+            const setupButton = (id, direction) => {
+                const element = document.getElementById(id);
+                if (!element) return;
+
+                const pressedStatus = (status) => {
+                    virtualKeys[direction] = status;
+                    if (status) element.classList.add('pressed');
+                    else element.classList.remove('pressed');
+                };
+
+                element.addEventListener('mousedown', () => pressedStatus(true));
+                element.addEventListener('mouseup', () => pressedStatus(false));
+                element.addEventListener('mouseleave', () => pressedStatus(false));
+
+                element.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    pressedStatus(true);
+                }, { passive: false });
+                element.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    pressedStatus(false);
+                }, { passive: false });
+            };
+
+            setupButton('pad-up', 'up');
+            setupButton('pad-down', 'down');
+            setupButton('pad-left', 'left');
+            setupButton('pad-right', 'right');
+        }
+
+        // Window resize support
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- ANIMATED GAME LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const now = performance.now();
+            const deltaTime = Math.min(0.08, (now - lastTime) / 1000); // Caps to bypass background tabs jump
+            lastTime = now;
+
+            if (gameStarted) {
+                updatePlayerPhysics(deltaTime);
+                updateEnemies(deltaTime);
+                updateParticles(deltaTime);
+            }
+
+            // Keep camera fixed behind moving target
+            updateCamera();
+            updateLabels();
+
+            // Render Shrine Animations
+            if (shrineFloatingItems && currentWorld === 'desert') {
+                const wave = now * 0.003;
+                shrineFloatingItems.melon.position.y = 1.6 + Math.sin(wave) * 0.22;
+                shrineFloatingItems.melon.rotation.y += 0.015;
+
+                shrineFloatingItems.shawarma.position.y = 1.6 + Math.cos(wave) * 0.22;
+                shrineFloatingItems.shawarma.rotation.y -= 0.015;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Initialize and fire up rendering
+        window.onload = init;
+    </script>
+</body>
+</html>
